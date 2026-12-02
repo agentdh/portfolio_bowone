@@ -160,11 +160,11 @@
   }
   function priceHash(group) { return "#pricing" + (GROUP_MAP.has(group) ? "/" + group : ""); }
 
-  function makeArrivalMotion(reduced, Observer) {
+  function makeArrivalMotion(reduced, Observer, enabled=true) {
     const shown=new WeakSet(), running=new Map();
     const easing="cubic-bezier(.22,.73,.19,1)";
     function animate(el,frames,duration,delay=0){
-      if(reduced.matches || typeof el?.animate!=="function")return;
+      if(!enabled || reduced.matches || typeof el?.animate!=="function")return;
       running.get(el)?.cancel();
       const a=el.animate(frames,{duration,delay,easing,fill:"backwards"});
       running.set(el,a);
@@ -175,7 +175,7 @@
     function rise(el, delay=0, distance=26, duration=660){
       animate(el,[{opacity:.16,transform:"translateY("+distance+"px)"},{opacity:1,transform:"none"}],duration,delay);
     }
-    const observer=typeof Observer==="function" ? new Observer(entries=>{
+    const observer=enabled && typeof Observer==="function" ? new Observer(entries=>{
       for(const {target,isIntersecting,intersectionRatio} of entries){
         if(!isIntersecting || intersectionRatio<.1 || shown.has(target))continue;
         observer.unobserve(target);
@@ -199,6 +199,7 @@
   const main=$("main");
   if(!main || main.dataset.bowoneMounted==="true")return;
   main.dataset.bowoneMounted="true";
+  const publicPresentation=document.documentElement.dataset.bowoneSurface==="public";
   const make = (tag, className, value) => {
     const el = document.createElement(tag);
     if (className) el.className = className;
@@ -277,10 +278,11 @@
   let featureCollections = featuredCollections();
   const state = {route:null, group:DEFAULT_GROUP, sub:"", query:"", price:DEFAULT_GROUP, hero:0, estimate:null, style:DEFAULT_STYLE, panels:new Map()};
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const arrivals=makeArrivalMotion(reducedMotion,window.IntersectionObserver);
+  const allowMotion=()=>publicPresentation && !reducedMotion.matches;
+  const arrivals=makeArrivalMotion(reducedMotion,window.IntersectionObserver,publicPresentation);
   const observeArrival=root=>arrivals.observe(root.querySelectorAll("[data-arrival]"));
   const forgetArrival=root=>arrivals.forget(root.querySelectorAll("[data-arrival]"));
-  const motionObserver = "IntersectionObserver" in window ? new IntersectionObserver(entries=>{
+  const motionObserver = publicPresentation && "IntersectionObserver" in window ? new IntersectionObserver(entries=>{
     for(const {target, isIntersecting} of entries){
       const clip=target.querySelector(".work-motion");
       if(!clip)continue;
@@ -424,7 +426,11 @@
   const kindLabel = kind => ({youtube:"YOUTUBE",video:"VIDEO",gif:"GIF",link:"LINK",image:"IMAGE"}[kind]);
   function createWorkCard(item, index, collection) {
     const card = make("article","work-card"), button = make("button","work-media");
-    if(index<9 && !state.query){
+    const surface=publicPresentation ? make("div","work-card-surface") : card;
+    if(publicPresentation && item.group!=="thumbnail" && (item.kind==="image" || item.kind==="gif")){
+      button.dataset.artFit="contain";
+    }
+    if(publicPresentation && index<9 && !state.query){
       card.dataset.arrival="";
       card.dataset.arrivalDelay=String((index%3)*56);
     }
@@ -485,7 +491,8 @@
       info.append(title);
     }
     if(item.desc) info.append(make("p","",item.desc));
-    card.append(button,info);
+    surface.append(button,info);
+    if(surface!==card) card.append(surface);
     if(editView && item.opId) editView.card(card,item);
     return card;
   }
@@ -625,7 +632,7 @@
   const finePointer = matchMedia("(pointer:fine)");
   let centeredPanel=null, centeredAt=0;
   $("work-sections").addEventListener("wheel",e=>{
-    if(!finePointer.matches || e.ctrlKey || e.metaKey || e.shiftKey || reducedMotion.matches || !e.deltaY) return;
+    if(!allowMotion() || !finePointer.matches || e.ctrlKey || e.metaKey || e.shiftKey || !e.deltaY) return;
     const panel=e.target.closest(".scroll-gallery");
     if(!panel || panel.scrollHeight<=panel.clientHeight+1) return;
     const canScroll=e.deltaY>0?panel.scrollTop+panel.clientHeight<panel.scrollHeight-1:panel.scrollTop>1;
@@ -961,7 +968,7 @@
     const scroll = initial || force || previous?.view!==next.view || next.view!=="works";
     if(scroll) requestAnimationFrame(()=>{
       const atTop = ["home","portfolio","commissions"].includes(next.anchor);
-      const behavior = reducedMotion.matches || initial || previous?.view!==next.view ? "instant" : "smooth";
+      const behavior = !allowMotion() || initial || previous?.view!==next.view ? "instant" : "smooth";
       if(atTop) window.scrollTo({top:0,behavior});
       else $(next.anchor)?.scrollIntoView({block:"start",behavior});
     });
@@ -972,7 +979,7 @@
     if(!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const href=link.getAttribute("href");
     if(href==="#top"){
-      e.preventDefault(); window.scrollTo({top:0,behavior:reducedMotion.matches?"instant":"smooth"}); return;
+      e.preventDefault(); window.scrollTo({top:0,behavior:allowMotion()?"smooth":"instant"}); return;
     }
     if(href==="#main"){
       e.preventDefault(); $("main").focus(); return;

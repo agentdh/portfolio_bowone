@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import catalog from "@/data/portfolio.json";
 import "./bowone.css";
+import "./bowone-public.css";
 
 const production = process.env.VERCEL_ENV === "production";
 const productionUrl = new URL("https://portfolio-bowone.vercel.app");
@@ -34,13 +35,13 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0e0e0e" };
 
-const initialTheme = 'try { if (localStorage.getItem("bowone-portfolio-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (_) {}';
+const initialPresentation = 'document.documentElement.dataset.bowoneSurface = window === window.top && new URLSearchParams(location.search).get("op") !== "1" ? "public" : "editor"; try { if (localStorage.getItem("bowone-portfolio-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (_) {}';
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ko" data-theme="dark" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: initialTheme }} />
+        <script dangerouslySetInnerHTML={{ __html: initialPresentation }} />
       </head>
       <body>{children}</body>
     </html>

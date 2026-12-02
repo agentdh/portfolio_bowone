@@ -75,7 +75,7 @@
   --scroll-track: #e5e7ee;
 }
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header) + 20px); scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
+html { scroll-padding-top: calc(var(--header) + 20px); scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.65 var(--body); }
 body.viewer-open { overflow: hidden; }
 .bowone-edited-copy { white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }
@@ -211,7 +211,6 @@ button:disabled { opacity: .45; }
 .hero-cover { aspect-ratio: 1.34; }
 .hero-cover img, .feature-media img, .work-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .36s ease; }
 .hero-cover img { object-position: center 19%; }
-.hero-cover:hover img, .feature-media:hover img, .work-media:hover img { transform: scale(1.025); }
 .image-index { position: absolute; top: 14px; left: 14px; padding: 7px 9px; background: var(--media-tag); color: var(--media-tag-text); font: 650 10px/1.4 var(--mono); letter-spacing: .08em; }
 .image-open { position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 37px; height: 37px; background: var(--surface); color: var(--ink); font-size: 20px; line-height: 1; transition: background-color .2s, color .2s; }
 button:hover .image-open { background: var(--accent); color: var(--on-accent); }
@@ -807,8 +806,9 @@ body[data-view="commissions"] .site-footer { margin-top: 0; }
 @keyframes poster-settle { from { opacity: .74; transform: scale(1.025); } to { opacity: 1; transform: none; } }
 @keyframes poster-title-rise { from { opacity: .22; transform: translateY(23px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) {
-  .hero-cover img { animation: poster-settle 850ms cubic-bezier(.22,.73,.19,1) backwards; }
-  .hero-copy { animation: poster-title-rise 740ms cubic-bezier(.22,.73,.19,1) 70ms backwards; }
+  html[data-bowone-surface="public"] { scroll-behavior: smooth; }
+  [data-bowone-surface="public"] .hero-cover img { animation: poster-settle 850ms cubic-bezier(.22,.73,.19,1) backwards; }
+  [data-bowone-surface="public"] .hero-copy { animation: poster-title-rise 740ms cubic-bezier(.22,.73,.19,1) 70ms backwards; }
 }
 @media (max-width: 950px) {
   .hero h1 { font-size: clamp(101px,17vw,176px); }
