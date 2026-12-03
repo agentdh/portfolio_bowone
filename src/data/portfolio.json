@@ -3,7 +3,7 @@
     "name": "BOWONE",
     "role": "Illustrator · Animator · 3D Modeler",
     "bio": "일러스트, 애니메이션, 3D 모델링을 중심으로\n다양한 디지털 콘텐츠를 제작하고 있는\n멀티미디어 아티스트 보원입니다.\n\n캐릭터 디자인부터 MV 제작,\n게임용 픽셀아트 및 마인크래프트 리소스 제작까지\n폭넓은 작업을 진행하고 있습니다.\n\nE-mail : agentdh@naver.com",
-    "introduction": "캐릭터와 장면을 이미지와 움직임으로 만드는 멀티미디어 아티스트 보원입니다.\n마인크래프트 외주에서 캐릭터 모델과 애니메이션을 제작했고, 추리 게임 PARALLAX의 키 비주얼을 그렸습니다.\n앞으로는 인물의 성격과 세계관이 캐릭터 디자인에서 실제 플레이 화면까지 이어지는 게임 아트를 만들고자 합니다.",
+    "introduction": "캐릭터와 장면을 이미지와 움직임으로 만드는 멀티미디어 아티스트 보원입니다.\n개인 추리 게임 PARALLAX에서 기어와 필름을 중심으로 단서 조사 공간 ‘널 아카이브’를 모델링했습니다.\n앞으로는 캐릭터의 동작과 공간 속 단서로 이야기를 전달하는 게임 아트를 만들고자 합니다.",
     "email": "agentdh@naver.com",
     "commissionLinkTitle": "디스코드로 문의하기",
     "commissionLinkUrl": "https://discord.gg/QGsfqz9HPC",
@@ -756,7 +756,7 @@
       {
         "title": "PARALLAX 일러스트1",
         "desc": "",
-        "featuredDescription": "2026.11 공개 · 스팀펑크 추리 게임 · 키 비주얼 일러스트 담당\n흩어진 단서로 사건을 재구성하는 추리 경험을 깨진 유리의 이미지로 전하고자 했습니다.\n큰 파편을 화면 가장자리에 두고 눈과 회중시계에 색과 빛을 모아, 시선이 인물과 단서로 이어지게 구성했습니다.",
+        "featuredDescription": "2026.11 공개 · 개인 추리 게임 · 키 비주얼 일러스트 담당\n흩어진 단서로 사건을 재구성하는 추리 경험을 깨진 유리의 이미지로 전하고자 했습니다.\n큰 파편을 화면 가장자리에 두고 눈과 회중시계에 색과 빛을 모아, 시선이 인물과 단서로 이어지게 구성했습니다.",
         "src": "./illustration/PARALLAX_일러스트1.png",
         "type": "image",
         "thumbnailPath": "illustration/card-thumbs/PARALLAX_일러스트1.webp",
