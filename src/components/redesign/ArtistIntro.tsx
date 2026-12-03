@@ -6,13 +6,12 @@ const profile = catalog.profile as Partial<{
   name: string;
   role: string;
   bio: string;
-  introduction: string;
 }> | undefined;
 
 export default function ArtistIntro() {
   const name = profile?.name?.trim() || ARTIST_PROFILE.brand;
   const role = profile?.role?.trim() || ARTIST_PROFILE.roles.join(" · ");
-  const bio = profile?.introduction?.trim() || profile?.bio?.trim() || ARTIST_PROFILE.bio;
+  const bio = profile?.bio?.trim() || ARTIST_PROFILE.bio;
 
   return (
     <section className="artist-intro wrap" id="artist-intro" aria-labelledby="artist-intro-title" data-arrival="">

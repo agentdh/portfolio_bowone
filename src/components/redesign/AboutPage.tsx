@@ -1,6 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- Local responsive artwork uses original source paths. */
 
-import catalog from "@/data/portfolio.json";
 import ArtistIntro from "./ArtistIntro";
 
 export default function AboutPage() {
@@ -67,7 +66,7 @@ export default function AboutPage() {
           </div>
           <div className="about-intro" data-arrival="">
             <div className="profile-identity"><span className="profile-avatar" id="profile-avatar"><span aria-hidden="true">BW</span><img id="avatarImg" alt="보원 프로필 이미지" decoding="async" loading="lazy" hidden /></span><strong id="profile-name">BOWONE</strong></div>
-            <p className="profile-bio" id="profile-bio">{catalog.profile.introduction}</p>
+            <p className="profile-bio" id="profile-bio">일러스트, 애니메이션, 3D 모델링을 중심으로 다양한 디지털 콘텐츠를 제작하고 있는 멀티미디어 아티스트 보원입니다.</p>
             <dl className="about-facts"><div><dt>EDUCATION</dt><dd>한국영상대학교 게임콘텐츠전공</dd></div><div><dt>AWARD</dt><dd>2026 한국게임학회 × 넥슨게임즈 입선</dd></div></dl>
           </div>
           <div className="career" data-arrival="" data-arrival-delay="82">
