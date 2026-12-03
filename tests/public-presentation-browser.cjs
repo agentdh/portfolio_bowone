@@ -60,6 +60,22 @@ async function visiblePose(visual, sign = null) {
   return pose(visual);
 }
 
+async function cardLight(media, active = false) {
+  return media.evaluate(async (el, active) => {
+    const start = performance.now();
+    while (true) {
+      const pseudo = getComputedStyle(el, '::after');
+      const exists = !['none', 'normal'].includes(pseudo.content);
+      const opacity = exists ? Number(pseudo.opacity) : 0;
+      if (!exists || (active ? opacity > .05 : opacity < .01) || performance.now() - start >= 1000) {
+        const shift = new DOMMatrixReadOnly(pseudo.transform === 'none' ? undefined : pseudo.transform);
+        return { exists, opacity, x: shift.m41, y: shift.m42, background: pseudo.backgroundImage, pointerEvents: pseudo.pointerEvents };
+      }
+      await new Promise(requestAnimationFrame);
+    }
+  }, active);
+}
+
 async function checkFeatured(page) {
   await page.locator('[data-nav="home"]').click();
   const feature = page.locator('[data-page="home"]:not([hidden]) .feature-card').first();
@@ -88,11 +104,13 @@ async function checkPublic(browser, viewport, { reduced = false, touch = false }
     await card.waitFor();
     assert.equal(await page.locator(`${works} .work-card .image-open`).count(), 0, 'Public archive cards must not show a separate open arrow');
     const visual = card.locator(':scope > .work-card-surface');
+    const media = visual.locator('.work-media');
     const button = card.locator(':scope > button.work-card-trigger');
     await button.waitFor();
     assert.ok((await button.getAttribute('aria-label'))?.trim(), 'The full-card button has an accessible label');
     const overflow = await page.locator('html').evaluate(el => el.scrollWidth - el.clientWidth);
     assert.ok(overflow <= 2, `The ${viewport.width}px gallery must not overflow horizontally`);
+    if (touch) assert.equal((await cardLight(media)).exists, false, 'Touch gallery does not create a pointer-only highlight');
     if (!touch) {
       await button.scrollIntoViewIfNeeded();
       await card.evaluate(async el => {
@@ -109,14 +127,22 @@ async function checkPublic(browser, viewport, { reduced = false, touch = false }
         });
         assert.ok(settled.atRest, 'Reduced motion keeps the inner card surface at rest');
         assert.equal(settled.animations, 0, 'Reduced motion does not run a card entrance or hover animation');
+        assert.equal((await cardLight(media)).exists, false, 'Reduced motion does not show moving hover lighting');
       } else {
         const slot = await button.boundingBox();
         const rest = await pose(visual);
         assert.ok(slot && rest.width > 0, 'Capture the original slot and visual width before hovering');
+        assert.equal((await cardLight(media)).opacity, 0, 'The card is unlit before hover');
         await page.mouse.move(slot.x + slot.width * .23, slot.y + slot.height * .23);
         const first = await visiblePose(visual);
+        const firstLight = await cardLight(media, true);
+        assert.ok(firstLight.opacity > .05 && firstLight.background.includes('radial-gradient('), 'Hover makes a soft light visible on the work image');
+        assert.equal(firstLight.pointerEvents, 'none', 'The light itself is decorative and cannot intercept the card button');
         await page.mouse.move(slot.x + slot.width * .77, slot.y + slot.height * .77);
         const opposite = await visiblePose(visual, { pitch: -Math.sign(first.pitch), yaw: -Math.sign(first.yaw) });
+        const oppositeLight = await cardLight(media, true);
+        assert.ok(oppositeLight.opacity > .05 && oppositeLight.x - firstLight.x > 2 && oppositeLight.y - firstLight.y > 2,
+          'Moving diagonally across the stable card slot also moves the visible light on both axes');
         assert.ok(first.pitch * opposite.pitch < 0 && first.yaw * opposite.yaw < 0, 'The opposite pointer corner reverses both tilt axes');
         assert.ok(Math.max(first.width, opposite.width) / rest.width >= 1.17, `The whole card should visibly enlarge (${(opposite.width / rest.width).toFixed(2)}×)`);
         const hoveredSlot = await card.evaluate(slotRect);
@@ -129,8 +155,11 @@ async function checkPublic(browser, viewport, { reduced = false, touch = false }
         assert.ok(x - left > 1 && y - top > 1, 'The raised visual face overlaps the adjacent card enough to exercise hit testing');
         assert.ok(await neighbor.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), { x: (x + left) / 2, y: (y + top) / 2 }),
           'The tilted visual layer must not intercept clicks in the neighboring card slot');
+        assert.equal((await cardLight(page.locator(`${works} .work-card`).nth(1).locator('.work-media'))).opacity, 0,
+          'The pointer only lights the card being hovered');
         await page.mouse.move(4, 4);
         await visual.evaluate(el => Promise.allSettled(el.getAnimations().map(animation => animation.finished)));
+        assert.ok((await cardLight(media)).opacity < .01, 'The hover light disappears when the pointer leaves');
       }
     }
     await clickAtCenter(page, visual.locator('.work-info'), touch);
@@ -198,6 +227,7 @@ async function checkEditor(browser) {
     await button.waitFor();
     assert.equal(await editorCard.locator('.work-card-surface').count(), 0, 'The authenticated editor preserves its existing flat hit target');
     await button.hover();
+    assert.equal((await cardLight(button)).exists, false, 'OP cards never create public hover lighting');
     await openViewer(frame, button);
     await frame.locator('[data-nav="commissions"]').click();
     await frame.locator('#price-tabs [role="tab"][aria-selected="true"]').waitFor();

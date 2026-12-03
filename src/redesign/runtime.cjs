@@ -464,8 +464,13 @@
           const top = bounds?.top ?? 0, bottom = bounds?.bottom ?? window.innerHeight;
           card.style.setProperty("--tile-origin", `${origin(slot.left-left, right-slot.right, slot.width*.29)} ${origin(slot.top-top, bottom-slot.bottom, slot.height*.29)}`);
         }
-        card.style.setProperty("--tile-pitch", `${clamp(1 - 2*(y-slot.top)/slot.height,-1,1)*9}deg`);
-        card.style.setProperty("--tile-yaw", `${clamp(2*(x-slot.left)/slot.width-1,-1,1)*11}deg`);
+        const cursorX = clamp((x-slot.left)/slot.width,0,1);
+        const cursorY = clamp((y-slot.top)/slot.height,0,1);
+        card.style.setProperty("--tile-pitch", `${(1 - 2*cursorY)*9}deg`);
+        card.style.setProperty("--tile-yaw", `${(2*cursorX - 1)*11}deg`);
+        // Retain the last spot through the CSS fade-out when the card is released.
+        card.style.setProperty("--tile-light-x", `${cursorX*100}%`);
+        card.style.setProperty("--tile-light-y", `${cursorY*100}%`);
         card.dataset.tilt = "";
       });
     }, {passive:true});

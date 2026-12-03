@@ -12,7 +12,8 @@ html[data-bowone-surface="editor"],
 [data-bowone-surface="public"] {
   --card-radius: 11px;
   --card-line: color-mix(in srgb, var(--line) 85%, var(--ink));
-  --card-hover-line: color-mix(in srgb, var(--accent) 66%, var(--line));
+  --card-hover-line: color-mix(in srgb, var(--accent) 86%, var(--line));
+  --card-light: color-mix(in srgb, var(--accent) 45%, white);
 }
 
 [data-bowone-surface="public"] #portfolio { padding-block-start: clamp(28px, 4.6vw, 65px); }
@@ -118,8 +119,21 @@ html[data-bowone-surface="editor"],
   [data-bowone-surface="public"] .work-card[data-tilt] .work-card-surface {
     transform: perspective(760px) translateZ(46px) rotateX(var(--tile-pitch,0deg)) rotateY(var(--tile-yaw,0deg)) scale(1.20);
     border-color: var(--card-hover-line);
-    box-shadow: 0 16px 40px -9px #000a;
+    box-shadow: 0 16px 40px -9px #000a, 0 0 26px -6px color-mix(in srgb, var(--accent) 38%, transparent);
   }
+  /* Move a single, clipped highlight with the existing tilt; keep captions untouched. */
+  [data-bowone-surface="public"] .work-card-surface .work-media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: radial-gradient(ellipse 50% 64% at center, var(--card-light), transparent 82%);
+    transform: translate3d(calc(var(--tile-light-x, 50%) - 50%), calc(var(--tile-light-y, 50%) - 50%), 0);
+    opacity: 0;
+    transition: opacity .18s ease;
+  }
+  [data-bowone-surface="public"] .work-card[data-tilt] .work-media::after { opacity: .19; }
   [data-bowone-surface="public"] :is(.hero-cover, .feature-media):hover img { transform: scale(1.025); }
 }
 
