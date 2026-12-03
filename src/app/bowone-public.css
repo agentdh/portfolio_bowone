@@ -49,6 +49,18 @@ html[data-bowone-surface="editor"],
   border: 1px solid var(--card-line);
   border-radius: var(--card-radius);
   background: var(--surface);
+  pointer-events: none;
+}
+[data-bowone-surface="public"] .work-card-trigger {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--card-radius);
+  background: transparent;
+  cursor: pointer;
 }
 [data-bowone-surface="public"] .work-card-surface .work-media {
   border-bottom: 1px solid var(--line);
@@ -63,19 +75,10 @@ html[data-bowone-surface="editor"],
 }
 [data-bowone-surface="public"] .work-info h3 { font-size: clamp(13px, 1.3vw, 17px); line-height: 1.37; }
 [data-bowone-surface="public"] .work-info p { font-size: clamp(12px, 1.2vw, 14px); line-height: 1.54; }
-[data-bowone-surface="public"] :is(.work-media, .feature-media) .image-open {
-  border: 1px solid var(--card-line);
-  border-radius: 7px;
-  background: var(--surface);
-}
-[data-bowone-surface="public"] :is(.work-media, .feature-media):is(:hover, :focus-visible) .image-open {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
+[data-bowone-surface="public"] :is(.hero-cover, .feature-media) .image-open { display: none; }
 [data-bowone-surface="public"] .work-card:focus-within { z-index: 1; }
 [data-bowone-surface="public"] .work-card:focus-within .work-card-surface { border-color: var(--accent); }
-[data-bowone-surface="public"] .work-media:focus-visible,
+[data-bowone-surface="public"] .work-card-trigger:focus-visible,
 [data-bowone-surface="public"] .feature-media:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -3px;
@@ -87,6 +90,7 @@ html[data-bowone-surface="editor"],
   border: 1px solid var(--card-line);
   border-radius: var(--card-radius);
   background: var(--surface);
+  cursor: pointer;
 }
 [data-bowone-surface="public"] .feature-meta {
   padding: 14px clamp(11px, 1.5vw, 19px);
@@ -107,13 +111,14 @@ html[data-bowone-surface="editor"],
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   [data-bowone-surface="public"] .work-card-surface {
-    transition: transform .21s cubic-bezier(.22,.73,.19,1), border-color .18s ease, box-shadow .21s ease;
+    transform-origin: var(--tile-origin, center);
+    transition: transform .24s cubic-bezier(.22,.73,.19,1), border-color .18s ease, box-shadow .24s ease;
   }
-  [data-bowone-surface="public"] .work-card:hover { z-index: 1; }
-  [data-bowone-surface="public"] .work-card:hover .work-card-surface {
-    transform: perspective(730px) translate3d(0, -4px, 8px) rotateX(2deg);
+  [data-bowone-surface="public"] .work-card[data-tilt] { z-index: 2; }
+  [data-bowone-surface="public"] .work-card[data-tilt] .work-card-surface {
+    transform: perspective(760px) translateZ(46px) rotateX(var(--tile-pitch,0deg)) rotateY(var(--tile-yaw,0deg)) scale(1.20);
     border-color: var(--card-hover-line);
-    box-shadow: 0 7px 16px -8px #0008;
+    box-shadow: 0 16px 40px -9px #000a;
   }
   [data-bowone-surface="public"] :is(.hero-cover, .feature-media):hover img { transform: scale(1.025); }
 }

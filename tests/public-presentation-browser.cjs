@@ -15,12 +15,65 @@ async function surfaced(scope, expected) {
   assert.equal(actual, expected, `The ${expected} surface must be explicitly assigned before the gallery mounts`);
 }
 
-async function openViewer(scope, button, touch = false) {
-  if (touch) await button.tap();
-  else await button.click();
+async function closeOpenedViewer(scope) {
   await scope.locator('#viewer[open] #viewer-close').waitFor();
   await scope.locator('#viewer-close').click();
   await scope.locator('#viewer[open]').waitFor({ state: 'hidden' });
+}
+
+async function openViewer(scope, button) {
+  await button.click();
+  await closeOpenedViewer(scope);
+}
+
+async function clickAtCenter(page, target, touch = false) {
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  assert.ok(box, 'The visible caption is a usable point on the card');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  if (touch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+
+async function pose(visual) {
+  return visual.evaluate(el => {
+    const transform = getComputedStyle(el).transform;
+    const matrix = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform);
+    return { pitch: matrix.m23, yaw: matrix.m13, width: el.getBoundingClientRect().width };
+  });
+}
+
+async function visiblePose(visual, sign = null) {
+  await visual.evaluate(async (el, sign) => {
+    const start = performance.now();
+    while (performance.now() - start < 2300) {
+      const transform = getComputedStyle(el).transform;
+      const matrix = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform);
+      const pitch = sign ? matrix.m23 * sign.pitch : Math.abs(matrix.m23);
+      const yaw = sign ? matrix.m13 * sign.yaw : Math.abs(matrix.m13);
+      if (pitch > .025 && yaw > .025) return;
+      await new Promise(requestAnimationFrame);
+    }
+    throw new Error('The whole card should turn toward the pointer in both axes');
+  }, sign);
+  await visual.evaluate(el => Promise.allSettled(el.getAnimations().map(animation => animation.finished)));
+  return pose(visual);
+}
+
+async function checkFeatured(page) {
+  await page.locator('[data-nav="home"]').click();
+  const feature = page.locator('[data-page="home"]:not([hidden]) .feature-card').first();
+  for (const selector of ['.feature-meta h3', '.feature-meta p']) {
+    await clickAtCenter(page, feature.locator(selector));
+    await closeOpenedViewer(page);
+  }
+  const category = feature.locator('.feature-meta a');
+  const href = await category.getAttribute('href');
+  assert.ok(href?.startsWith('#portfolio/'), 'A featured work has a separate category destination');
+  await category.click();
+  await page.waitForURL(new URL(href, base).href);
+  await page.locator(works).waitFor();
+  assert.equal(await page.locator('#viewer[open]').count(), 0, 'The featured category link still navigates rather than opening the viewer');
 }
 
 async function checkPublic(browser, viewport, { reduced = false, touch = false } = {}) {
@@ -32,22 +85,24 @@ async function checkPublic(browser, viewport, { reduced = false, touch = false }
     await page.goto(new URL('#portfolio', base).href, { waitUntil: 'domcontentloaded' });
     await surfaced(page, 'public');
     const card = page.locator(`${works} .work-card`).first();
+    await card.waitFor();
+    assert.equal(await page.locator(`${works} .work-card .image-open`).count(), 0, 'Public archive cards must not show a separate open arrow');
     const visual = card.locator(':scope > .work-card-surface');
-    const button = visual.locator('.work-media');
+    const button = card.locator(':scope > button.work-card-trigger');
     await button.waitFor();
+    assert.ok((await button.getAttribute('aria-label'))?.trim(), 'The full-card button has an accessible label');
     const overflow = await page.locator('html').evaluate(el => el.scrollWidth - el.clientWidth);
     assert.ok(overflow <= 2, `The ${viewport.width}px gallery must not overflow horizontally`);
     if (!touch) {
-      // The shared catalog refresh can replace cards while a scroll is pending.
-      await page.locator('#work-sections').evaluate(el => el.querySelector('.work-card')?.scrollIntoView({ block: 'nearest' }));
+      await button.scrollIntoViewIfNeeded();
       await card.evaluate(async el => {
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
       });
       const slotRect = el => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight];
       const initialSlot = await card.evaluate(slotRect);
-      await button.hover();
       if (reduced) {
+        await button.hover();
         const settled = await visual.evaluate(el => {
           const transform = getComputedStyle(el).transform;
           return { atRest: transform === 'none' || new DOMMatrixReadOnly(transform).isIdentity, animations: el.getAnimations({ subtree: true }).length };
@@ -55,28 +110,37 @@ async function checkPublic(browser, viewport, { reduced = false, touch = false }
         assert.ok(settled.atRest, 'Reduced motion keeps the inner card surface at rest');
         assert.equal(settled.animations, 0, 'Reduced motion does not run a card entrance or hover animation');
       } else {
-        await page.waitForFunction(selector => {
-          const el = document.querySelector(selector);
-          if (!el) return false;
-          const value = getComputedStyle(el).transform;
-          return value !== 'none' && !new DOMMatrixReadOnly(value).isIdentity;
-        }, `${works} .work-card:hover > .work-card-surface`, { timeout: 2200 });
+        const slot = await button.boundingBox();
+        const rest = await pose(visual);
+        assert.ok(slot && rest.width > 0, 'Capture the original slot and visual width before hovering');
+        await page.mouse.move(slot.x + slot.width * .23, slot.y + slot.height * .23);
+        const first = await visiblePose(visual);
+        await page.mouse.move(slot.x + slot.width * .77, slot.y + slot.height * .77);
+        const opposite = await visiblePose(visual, { pitch: -Math.sign(first.pitch), yaw: -Math.sign(first.yaw) });
+        assert.ok(first.pitch * opposite.pitch < 0 && first.yaw * opposite.yaw < 0, 'The opposite pointer corner reverses both tilt axes');
+        assert.ok(Math.max(first.width, opposite.width) / rest.width >= 1.17, `The whole card should visibly enlarge (${(opposite.width / rest.width).toFixed(2)}×)`);
         const hoveredSlot = await card.evaluate(slotRect);
         assert.deepEqual(hoveredSlot, initialSlot, 'Only the visible card face moves; the gallery layout stays still');
-        const iconContrast = await button.locator('.image-open').evaluate(async el => {
-          await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
-          const { color, backgroundColor } = getComputedStyle(el);
-          const luminance = css => css.match(/[\d.]+/g).slice(0, 3).map(Number).reduce((sum, value, index) => {
-            const s = value / 255;
-            return sum + (s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4) * [.2126, .7152, .0722][index];
-          }, 0);
-          const lum = [luminance(color), luminance(backgroundColor)];
-          return (Math.max(...lum) + .05) / (Math.min(...lum) + .05);
-        });
-        assert.ok(iconContrast >= 3, `The hovered open-work icon must remain legible (${iconContrast.toFixed(2)}:1)`);
+        const neighbor = page.locator(`${works} .work-card`).nth(1).locator('.work-card-trigger');
+        const nextSlot = await neighbor.boundingBox();
+        const face = await visual.boundingBox();
+        const x = Math.min(face.x + face.width, nextSlot.x + nextSlot.width), y = Math.min(face.y + face.height, nextSlot.y + nextSlot.height);
+        const left = Math.max(face.x, nextSlot.x), top = Math.max(face.y, nextSlot.y);
+        assert.ok(x - left > 1 && y - top > 1, 'The raised visual face overlaps the adjacent card enough to exercise hit testing');
+        assert.ok(await neighbor.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), { x: (x + left) / 2, y: (y + top) / 2 }),
+          'The tilted visual layer must not intercept clicks in the neighboring card slot');
+        await page.mouse.move(4, 4);
+        await visual.evaluate(el => Promise.allSettled(el.getAnimations().map(animation => animation.finished)));
       }
     }
-    await openViewer(page, button, touch);
+    await clickAtCenter(page, visual.locator('.work-info'), touch);
+    await closeOpenedViewer(page);
+    if (!touch && !reduced) {
+      await button.focus();
+      await page.keyboard.press('Enter');
+      await closeOpenedViewer(page);
+      await checkFeatured(page);
+    }
     console.log(`PASS public ${viewport.width}px (${touch ? 'touch' : reduced ? 'reduced motion' : 'pointer'})`);
   } finally { await page.close(); }
 }

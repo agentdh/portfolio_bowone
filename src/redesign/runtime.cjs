@@ -282,6 +282,7 @@
   const arrivals=makeArrivalMotion(reducedMotion,window.IntersectionObserver,publicPresentation);
   const observeArrival=root=>arrivals.observe(root.querySelectorAll("[data-arrival]"));
   const forgetArrival=root=>arrivals.forget(root.querySelectorAll("[data-arrival]"));
+  const clearCardTilt = publicPresentation ? bindCardTilt($("work-sections")) : () => {};
   const motionObserver = publicPresentation && "IntersectionObserver" in window ? new IntersectionObserver(entries=>{
     for(const {target, isIntersecting} of entries){
       const clip=target.querySelector(".work-motion");
@@ -424,11 +425,68 @@
     return item.showTitle !== false && item.title ? item.title : item.label + " 작업 " + String(item.order).padStart(2,"0");
   }
   const kindLabel = kind => ({youtube:"YOUTUBE",video:"VIDEO",gif:"GIF",link:"LINK",image:"IMAGE"}[kind]);
+  function bindCardTilt(root) {
+    const enabled = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+    let active, frame = 0, point;
+    const clear = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      point = null;
+      if (!active) return;
+      delete active.dataset.tilt;
+      active.style.removeProperty("--tile-pitch");
+      active.style.removeProperty("--tile-yaw");
+      active = null;
+    };
+    const origin = (before, after, growth) => {
+      const min = clamp(1 - after / growth, 0, 1);
+      const max = clamp(before / growth, 0, 1);
+      return (min <= max ? clamp(.5, min, max) : clamp(before / Math.max(1, before + after), 0, 1)) * 100 + "%";
+    };
+    root.addEventListener("pointermove", event => {
+      if (!enabled.matches || event.pointerType !== "mouse" || dialog.open) return;
+      const card = event.target.closest(".work-card-trigger")?.parentElement;
+      if (!card) { clear(); return; }
+      point = {card, x:event.clientX, y:event.clientY};
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const {card, x, y} = point;
+        if (!card.isConnected) { clear(); return; }
+        const slot = card.getBoundingClientRect();
+        if (card !== active) {
+          clear();
+          active = card;
+          const scroller = card.closest(".scroll-gallery");
+          const bounds = scroller?.getBoundingClientRect();
+          const left = Math.max(0, bounds?.left ?? 0), right = Math.min(document.documentElement.clientWidth, bounds ? bounds.left + scroller.clientWidth : Infinity);
+          const top = bounds?.top ?? 0, bottom = bounds?.bottom ?? window.innerHeight;
+          card.style.setProperty("--tile-origin", `${origin(slot.left-left, right-slot.right, slot.width*.29)} ${origin(slot.top-top, bottom-slot.bottom, slot.height*.29)}`);
+        }
+        card.style.setProperty("--tile-pitch", `${clamp(1 - 2*(y-slot.top)/slot.height,-1,1)*9}deg`);
+        card.style.setProperty("--tile-yaw", `${clamp(2*(x-slot.left)/slot.width-1,-1,1)*11}deg`);
+        card.dataset.tilt = "";
+      });
+    }, {passive:true});
+    root.addEventListener("pointerleave",clear);
+    root.addEventListener("pointercancel",clear);
+    root.addEventListener("pointerout",event=>{
+      if (active && !active.contains(event.relatedTarget)) clear();
+    });
+    document.addEventListener("scroll",clear,{capture:true,passive:true});
+    window.addEventListener("resize",clear);
+    window.addEventListener("blur",clear);
+    enabled.addEventListener("change",clear);
+    return clear;
+  }
   function createWorkCard(item, index, collection) {
-    const card = make("article","work-card"), button = make("button","work-media");
+    const card = make("article","work-card");
+    const media = make(publicPresentation ? "div" : "button","work-media");
+    const button = publicPresentation ? make("button","work-card-trigger") : media;
     const surface=publicPresentation ? make("div","work-card-surface") : card;
     if(publicPresentation && item.group!=="thumbnail" && (item.kind==="image" || item.kind==="gif")){
-      button.dataset.artFit="contain";
+      media.dataset.artFit="contain";
     }
     if(publicPresentation && index<9 && !state.query){
       card.dataset.arrival="";
@@ -439,7 +497,7 @@
     const poster = make("span","media-placeholder");
     poster.setAttribute("aria-hidden","true");
     poster.append(make("b","",({video:"▶",youtube:"▶",gif:"▷",link:"↗"}[item.kind] || "◫")),make("span","",item.kind==="gif"?"상세에서 움직이는 작업 보기":kindLabel(item.kind)+" / "+item.label));
-    button.append(poster);
+    media.append(poster);
     const localPoster=asset(DATA.localPreviews[item.src] || DATA.localPreviews[item.sourcePath]);
     const safeThumb=item.thumb && (internalPath(item.thumb)||item.thumb)!==(internalPath(item.src)||item.src);
     const remotePosters=safeThumb?mediaURLs(item.thumb,item):[];
@@ -452,7 +510,7 @@
     if (options.length) {
       const img = make("img");
       img.loading = "lazy"; img.decoding = "async"; img.alt = "";
-      button.append(img);
+      media.append(img);
       imageWithFallback(img,options,{done:()=>{
         img.classList.add("is-ready");
         poster.hidden=true;
@@ -468,12 +526,14 @@
         if(!clip.hasAttribute("src"))return;
         clip.dataset.failed="true"; clip.classList.remove("is-ready");
       });
-      button.append(clip);
+      media.append(clip);
     }
-    if (item.kind!=="image") button.append(make("span","media-badge",kindLabel(item.kind)));
-    const icon = make("span","image-open","↗");
-    icon.setAttribute("aria-hidden","true");
-    button.append(icon);
+    if (item.kind!=="image") media.append(make("span","media-badge",kindLabel(item.kind)));
+    if (!publicPresentation) {
+      const icon = make("span","image-open","↗");
+      icon.setAttribute("aria-hidden","true");
+      media.append(icon);
+    }
     button.addEventListener("click",()=>{
       if(editView && item.opId){
         const latest=filterArchive(archive,state.group,state.sub,state.query).filter(row=>row.sub===item.sub);
@@ -491,8 +551,8 @@
       info.append(title);
     }
     if(item.desc) info.append(make("p","",item.desc));
-    surface.append(button,info);
-    if(surface!==card) card.append(surface);
+    surface.append(media,info);
+    if(publicPresentation) card.append(surface,button);
     if(editView && item.opId) editView.card(card,item);
     return card;
   }
@@ -591,6 +651,7 @@
     return details;
   }
   function renderArchive(){
+    clearCardTilt();
     const items=filterArchive(archive,state.group,state.sub,state.query);
     const root=$("work-sections"), group=GROUP_MAP.get(state.group), display=sectionsFor(state.group).filter(([id])=>!state.sub||id===state.sub||state.group==="illust"&&state.sub==="style"&&STYLE_SECTIONS.includes(id));
     forgetArrival(root);
@@ -726,6 +787,7 @@
     }
   }
   function openViewer(items,index,opener) {
+    clearCardTilt();
     if (!items[index]) return;
     viewer.items=items.slice();
     viewer.index=index;
@@ -881,6 +943,11 @@
     const collection=featureCollections.get(button.dataset.feature);
     if (collection?.length) openViewer(collection,0,button);
   }));
+  if (publicPresentation) {
+    document.querySelectorAll(".feature-card").forEach(card=>card.addEventListener("click",event=>{
+      if (!event.target.closest("a,button")) card.querySelector("[data-feature]")?.click();
+    }));
+  }
 
   $("zoom-reset").addEventListener("click",imageViewport.reset);
   $("zoom-in").addEventListener("click",()=>imageViewport.zoom(1.25));
