@@ -87,6 +87,7 @@
         const src = txt(row?.src || row?.url);
         if (!src || (!safeAbsolute(src) && !internalPath(src))) return [];
         const youtubeId = parseYouTube(src, row.youtubeId);
+        const featuredDescription = txt(row.featuredDescription);
         return [{
           id:key + ":" + i, sub:key, group:category.group, label:category.label, order:i + 1,
           src, thumb:txt(row.thumbnailPath || row.thumbnailSrc), kind:mediaType(src,row.type,youtubeId), youtubeId,
@@ -94,7 +95,9 @@
           sharedMedia:row.sharedMedia===true, sharedRef:/^[a-f0-9]{40}$/i.test(row.sharedRef||"") ? row.sharedRef : "",
           sourcePath:internalPath(row.sourcePath||src),
           renamedFrom:internalPath(row.renamedFrom),
-          title:txt(row.title), desc:txt(row.desc), showTitle:typeof row.showTitle==="boolean" ? row.showTitle : showTitleByDefault,
+          title:txt(row.title), desc:txt(row.desc) || featuredDescription,
+          ...(featuredDescription ? {featuredDescription} : {}),
+          showTitle:typeof row.showTitle==="boolean" ? row.showTitle : showTitleByDefault,
         }];
       });
     });
@@ -270,10 +273,13 @@
 
   function featuredCollections(){
     const byPath = featureWorkIndex(archive);
-    return new Map(FEATURES.map(feature => [feature.id, feature.works.map(([title,path,preview,desc],i)=>({
-      ...(byPath.get(path) || {src:path, label:feature.kind, group:feature.group, order:i+1,kind:"image"}),
-      id:feature.id+":"+i, title, desc, showTitle:true, preview,
-    }))]));
+    return new Map(FEATURES.map(feature => [feature.id, feature.works.map(([title,path,preview,desc],i)=>{
+      const work = byPath.get(path);
+      return {
+        ...(work || {src:path, label:feature.kind, group:feature.group, order:i+1,kind:"image"}),
+        id:feature.id+":"+i, title, desc:work?.featuredDescription || desc, showTitle:true, preview,
+      };
+    })]));
   }
   let featureCollections = featuredCollections();
   const state = {route:null, group:DEFAULT_GROUP, sub:"", query:"", price:DEFAULT_GROUP, hero:0, estimate:null, style:DEFAULT_STYLE, panels:new Map()};
@@ -321,7 +327,8 @@
       $("profile-name").textContent = p.name;
     }
     if(txt(p.role)) $("profile-role").textContent = p.role;
-    if(txt(p.bio)) $("profile-bio").textContent = p.bio;
+    const introduction = txt(p.introduction) || txt(p.bio);
+    if(introduction) $("profile-bio").textContent = introduction;
     if(txt(p.commissionLinkTitle)) $("contact-discord-label").textContent = p.commissionLinkTitle;
     const discord = safeAbsolute(p.commissionLinkUrl);
     if(discord) $("contact-discord").href = discord.href;
