@@ -125,6 +125,7 @@
     const login = button("관리자 로그인",()=>send({type:"command",action:"auth"}));
     const versions = button("버전 전환",()=>send({type:"command",action:"versions"}));
     const save = button("변경상태 저장",async()=>{
+      if(entryText.dataset.invalid==="true"){status.textContent="유효한 단가를 입력해 주세요.";entryText.focus();return;}
       if (!color.checkValidity() || !size.checkValidity()) {status.textContent="색상은 #RRGGBB, 크기는 8~112px로 입력해 주세요.";return;}
       if (await run("save",{settings:fields.snapshot()}, "변경사항 저장 중…")) {draft = false; send({type:"ready"});}
     });
@@ -212,8 +213,14 @@
       const current = fields.info(selected);
       if (!current) return;
       if (color.value && !color.validity.valid || size.value && !size.validity.valid) return;
-      fields.set(selected,{text:entryText.value===current.defaultText ? undefined : entryText.value,font:font.value,color:color.value,size:size.value ? Number(size.value) : undefined});
-      draft = true; status.textContent = "저장하지 않은 문구 변경이 있습니다.";
+      const valid=fields.set(selected,{text:entryText.value===current.defaultText ? undefined : entryText.value,font:font.value,color:color.value,size:size.value ? Number(size.value) : undefined});
+      if(valid===false){
+        entryText.dataset.invalid="true";
+        status.textContent="단가 형식을 확인해 주세요. 범위는 최솟값~최댓값으로 입력합니다.";
+        return;
+      }
+      delete entryText.dataset.invalid;
+      draft = true; status.textContent = current.priceFormat?"단가와 견적 계산기가 변경되었습니다. 변경상태 저장을 눌러 적용하세요.":"저장하지 않은 문구 변경이 있습니다.";
     });
     panel.append(title,inspector,dropZone);
     document.body.prepend(bar,panel);
@@ -229,6 +236,9 @@
       if (!info) return;
       selected = key;
       entryText.value = info.entry.text ?? info.defaultText;
+      delete entryText.dataset.invalid;
+      editTitle.textContent=info.priceFormat?"선택 단가 편집 · 견적 연동":"선택 문구 편집";
+      entryText.placeholder=info.priceFormat||"";
       font.value = info.entry.font || ""; color.value = info.entry.color || ""; size.value = info.entry.size || "";
       inspector.hidden = false;
       setOpen(true);
