@@ -362,6 +362,7 @@
       if(pixelSelect)pixelSelect.value=book.draft.mode;
       for(const field of spec.fields){
         const ui=fieldMap.get(field.id);
+        ui.row.querySelector(".quote-label").textContent=field.label;
         ui.row.hidden=!active.has(field.id);
         const option=selection(schema,spec,book.draft,field);
         if(ui.sel){
@@ -398,6 +399,7 @@
       grandOutput.value=currency(grandTotal(book,q));
       renderOrders();
     }
+    book.refresh=render;
     render();
     return book;
   }
