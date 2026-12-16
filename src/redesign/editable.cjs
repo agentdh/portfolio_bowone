@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  const {normalizePrice}=require("./price-links.cjs");
   const families = Object.freeze({
     body: "var(--body)", display: "var(--display)", mono: "var(--mono)",
     system: 'system-ui, "Malgun Gothic", sans-serif', serif: '"Noto Serif KR", Batang, Georgia, serif',
@@ -55,6 +56,11 @@
       const item = nodes.get(key);
       if (!item) return;
       const { el } = item;
+      if(el.dataset.priceFormat && own(entry,"text")){
+        entry={...entry};
+        const normalized=normalizePrice(entry.text,el.dataset.priceFormat);
+        if(normalized===null)delete entry.text;else entry.text=normalized;
+      }
       if (own(entry,"text")) {
         item.original ??= [...el.childNodes];
         el.textContent = entry.text;
@@ -70,6 +76,7 @@
       el.classList.toggle("bowone-edited-font",!!entry.font);
       el.classList.toggle("bowone-edited-color",!!entry.color);
       el.classList.toggle("bowone-edited-size",!!entry.size);
+      if(el.dataset.priceFormat)el.dispatchEvent(new CustomEvent("bowone-price-change",{detail:{value:el.textContent}}));
     }
     function replace(settings) {
       const next = cleanSettings(settings).entries;
@@ -79,8 +86,15 @@
     function set(key, entry) {
       if (!nodes.has(key)) return;
       const cleaned = cleanEntry(entry);
+      const original=nodes.get(key).el.dataset.priceFormat;
+      if(original && own(entry,"text") && entry.text!==undefined){
+        const normalized=normalizePrice(entry.text,original);
+        if(normalized===null)return false;
+        if(normalized===original)delete cleaned.text;else cleaned.text=normalized;
+      }
       if (Object.keys(cleaned).length) entries[key] = cleaned; else delete entries[key];
       paint(key,cleaned);
+      return true;
     }
     function find(target) {
       for (let el = target; el && el !== document.body; el = el.parentElement) {
@@ -93,7 +107,7 @@
       const item = nodes.get(key);
       if (!item) return null;
       const source = item.original ? {childNodes:item.original} : item.el;
-      return { key, defaultText: readable(source), entry: entries[key] || {} };
+      return { key, defaultText: readable(source), entry: entries[key] || {}, priceFormat:item.el.dataset.priceFormat };
     }
     document.querySelectorAll("[data-edit-key],#main :is(" + eligible + ")").forEach(bind);
     replace(initial);
