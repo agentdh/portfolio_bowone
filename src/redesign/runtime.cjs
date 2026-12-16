@@ -725,6 +725,7 @@
   }
   function renderPricing() {
     const schema=DATA.prices;
+    const priceLinks=require("./price-links.cjs");
     schema.categories.forEach((price,i)=>{
       const tab = make("button","",price.label);
       tab.type="button"; tab.id="price-tab-"+price.id;
@@ -753,19 +754,29 @@
         content.append(notes);
       }
       const groups=make("div","price-groups");
-      for(const group of price.groups){
+      let quoteBook;
+      for(const [groupIndex,group] of price.groups.entries()){
         const column=make("div","price-group"), dl=make("dl");
-        for(const [label,cost,note] of group.rows){
+        for(const [rowIndex,[label,cost,note]] of group.rows.entries()){
           const row=make("div"), name=make("dt","",label);
           if(note) name.append(make("small","",note));
-          row.append(name,make("dd","",cost));
+          const amount=make("dd","",cost);
+          const link=priceLinks.bindRow(schema,price,groupIndex,rowIndex);
+          if(link){
+            amount.dataset.editKey=link.key;
+            amount.dataset.priceFormat=link.original;
+            amount.addEventListener("bowone-price-change",event=>{
+              if(link.apply(event.detail.value))quoteBook?.refresh();
+            });
+          }
+          row.append(name,amount);
           dl.append(row);
         }
         column.append(make("h4","",group.title),dl);
         groups.append(column);
       }
       content.append(groups);
-      quoteApi.mount(schema,price,panel,{onInquire(group,estimate,usage){
+      quoteBook=quoteApi.mount(schema,price,panel,{onInquire(group,estimate,usage){
         state.estimate=estimate?{group, text:estimate}:null;
         $("brief-group").value=group;
         if(usage)$("brief-usage").value=usage;
